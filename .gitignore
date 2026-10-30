@@ -143,3 +143,6 @@ cython_debug/
 # Xcode per-user state
 xcuserdata/
 *.xcuserstate
+
+# Chrome-generated extension metadata
+chrome-extension/_metadata/
