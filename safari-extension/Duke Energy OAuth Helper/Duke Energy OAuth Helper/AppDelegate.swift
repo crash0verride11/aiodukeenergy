@@ -2,8 +2,6 @@
 //  AppDelegate.swift
 //  Duke Energy OAuth Helper
 //
-//  Created by Raymond Lanser on 2/18/26.
-//
 
 import Cocoa
 import SafariServices
