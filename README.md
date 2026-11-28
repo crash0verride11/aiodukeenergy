@@ -103,32 +103,18 @@ Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHT
 | No `code` in the address                                    | Sign-in did not complete                       | Reopen the script's current sign-in link with the iPhone User-Agent applied |
 | Code rejected during token exchange                         | Codes expire within minutes and work only once | Run the script again and paste promptly                                     |
 
-### Optional: browser extensions
+### Optional: legacy Chrome extension
 
 You don't need an extension. The script also accepts the bare authorization
-code that these extensions show.
-
-#### Legacy Chrome extension
+code that the Chrome extension shows.
 
 The original Chrome extension (`./chrome-extension/`) is no longer needed and
 is no longer maintained. It may still work for now but may be removed in
 a future release; use the manual steps above instead.
 
-#### Legacy Safari extension
-
-The original Safari extension (`./safari-extension/`) is no longer needed
-and is no longer maintained. It may still work for now but may be removed
-in a future release; use the manual steps above instead.
-
-Requires Xcode and a free developer account.
-
-- Use the `./safari-extension/` folder from source
-- Open the Xcode project
-- Go to project settings and set your free developer account as the 'Team' for both Targets (`com.local.duke-energy-oauth-helper` and `com.local.duke-energy-oauth-helper.Extension`). Also ensure 'Signing Certificate' is set to 'Development'
-- Quit Safari if open and build the extension
-- Open Safari and enable the extension in Safari settings
-- Build the extension again
-- Enable access to all URLs or a specific URL (https://login.duke-energy.com) in the extension settings
+The Safari extension has been removed. Its last version is archived on the
+[`safari-extension`](https://github.com/crash0verride11/aiodukeenergy/tree/safari-extension)
+branch.
 
 ### Using Tokens
 

@@ -10,7 +10,7 @@ This script handles the OAuth flow for Duke Energy's mobile API:
 3. Script exchanges the authorization code for Duke Energy API tokens
 
 Paste either the full callback URL or just the authorization code (for
-example, the code shown by the optional Safari or legacy Chrome extension).
+example, the code shown by the legacy Chrome extension).
 See the README's "Authentication" section for the User-Agent setup.
 
 Usage:
