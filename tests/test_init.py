@@ -1,10 +1,12 @@
 """Tests for aiodukeenergy_co library."""
 
+import asyncio
 import base64
 import logging
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
+from unittest.mock import AsyncMock, MagicMock
 
 import aiohttp
 import pytest
@@ -1832,6 +1834,34 @@ class TestErrorHandling:
                     DukeEnergyAuthError, match="Duke Energy token exchange failed"
                 ):
                     await auth.authenticate_with_code("test_code", "verifier")
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("method", ["GET", "POST"])
+    async def test_data_response_released_on_cancellation(self, method):
+        """A request cancelled while reading the body still releases it."""
+        response = MagicMock()
+        response.__aenter__.return_value = response
+        response.__aexit__.return_value = False
+        response.status = 200
+        response.ok = True
+        response.content_type = "application/json"
+        response.json = AsyncMock(side_effect=asyncio.CancelledError)
+
+        async with aiohttp.ClientSession() as session:
+            auth = MockAuth(session)
+            request = AsyncMock(return_value=response)
+            auth.request = request  # type: ignore[method-assign]
+            client = DukeEnergy(auth)
+
+            with pytest.raises(asyncio.CancelledError):
+                if method == "GET":
+                    await client.get_billing_payment_info()
+                else:
+                    await client.get_invoice_pdf("INV1")
+
+        request.assert_awaited_once()
+        assert request.call_args.args[0] == method
+        response.__aexit__.assert_awaited_once()
 
     @pytest.mark.asyncio
     async def test_auth0_token_refresh_failure(self):

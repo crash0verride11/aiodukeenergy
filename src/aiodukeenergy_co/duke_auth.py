@@ -259,6 +259,11 @@ class AbstractDukeEnergyAuth(ABC):
         This method handles authentication automatically by getting a valid
         access token before making the request.
 
+        The caller must release the response: use it as an async context
+        manager (``async with await auth.request(...) as response:``) or read
+        its body. Otherwise an error or cancellation before the body is read
+        keeps the connection checked out of the session's pool.
+
         :param method: HTTP method (GET, POST, etc.)
         :param url: URL to request.
         :param kwargs: Additional arguments passed to aiohttp request.
