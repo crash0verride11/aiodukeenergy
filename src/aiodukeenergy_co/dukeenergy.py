@@ -35,6 +35,8 @@ from ._redact import mask_id, redact, redact_body, redacted_errors
 from .exceptions import DukeEnergyError
 
 if TYPE_CHECKING:
+    from aiohttp import ClientResponse
+
     from .duke_auth import AbstractDukeEnergyAuth
 
 _BASE_URL = yarl.URL("https://api-v2.cma.duke-energy.app")
@@ -445,17 +447,10 @@ class DukeEnergy:
         _LOGGER.debug("Calling %s with params: %s", url, redact(params))
 
         with redacted_errors():
-            response = await self._auth.request("GET", url, params=params or {})
-            _LOGGER.debug("Response from %s: %s", url, response.status)
-            if not response.ok:
-                error_body = await response.text()
-                _LOGGER.debug(
-                    "Error response body from %s: %s",
-                    url,
-                    redact_body(error_body, params),
-                )
-            response.raise_for_status()
-            json_data = await response.json()
+            async with await self._auth.request(
+                "GET", url, params=params or {}
+            ) as response:
+                json_data = await self._read_json(response, url, params)
         if _LOGGER.isEnabledFor(logging.DEBUG):
             # Redacting copies the whole response; skip it when nothing is logged.
             _LOGGER.debug("JSON from %s: %s", url, redact(json_data))
@@ -480,18 +475,36 @@ class DukeEnergy:
         _LOGGER.debug("Posting to %s with body: %s", url, redact(body))
 
         with redacted_errors():
-            response = await self._auth.request("POST", url, json=body or {})
-            _LOGGER.debug("Response from %s: %s", url, response.status)
-            if not response.ok:
-                error_body = await response.text()
-                _LOGGER.debug(
-                    "Error response body from %s: %s",
-                    url,
-                    redact_body(error_body, body),
-                )
-            response.raise_for_status()
-            json_data = await response.json()
+            async with await self._auth.request(
+                "POST", url, json=body or {}
+            ) as response:
+                json_data = await self._read_json(response, url, body)
         if log_response and _LOGGER.isEnabledFor(logging.DEBUG):
             # Redacting copies the whole response; skip it when nothing is logged.
             _LOGGER.debug("JSON from %s: %s", url, redact(json_data))
         return json_data
+
+    @staticmethod
+    async def _read_json(
+        response: ClientResponse, url: yarl.URL, sent: dict[str, Any] | None
+    ) -> Any:
+        """
+        Check a data response's status and return its JSON.
+
+        :param response: The response, inside its ``async with`` block.
+        :param url: URL requested, for logs.
+        :param sent: The request's query parameters or JSON body, kept out of
+            logged response bodies.
+        :returns: The decoded JSON.
+        :raises aiohttp.ClientResponseError: If the status is an error.
+        """
+        _LOGGER.debug("Response from %s: %s", url, response.status)
+        if not response.ok:
+            error_body = await response.text()
+            _LOGGER.debug(
+                "Error response body from %s: %s",
+                url,
+                redact_body(error_body, sent),
+            )
+        response.raise_for_status()
+        return await response.json()
