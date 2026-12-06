@@ -347,9 +347,9 @@ class TestErrors:
         [
             ({"status": 500}, aiohttp.ClientResponseError, 500),
             (
-                {"status": 200, "body": "<html/>", "content_type": "text/html"},
-                aiohttp.ContentTypeError,
-                200,
+                {"status": 404, "body": "<html/>", "content_type": "text/html"},
+                aiohttp.ClientResponseError,
+                404,
             ),
         ],
     )
@@ -370,6 +370,37 @@ class TestErrors:
         _assert_clean(str(err))
         _assert_clean(repr(err))
         _assert_clean("".join(traceback.format_exception(err)))
+
+    @pytest.mark.asyncio
+    async def test_blocked_data_response_is_clean(self, caplog):
+        """A non-JSON success names only the path; its logged body is redacted."""
+        async with aiohttp.ClientSession() as session:
+            async with aiointercept(mock_external_urls=True) as mocked:
+                mocked.get(
+                    _url("account/list"),
+                    status=200,
+                    content_type="text/html",
+                    body=f"<p>Denied for {MARKER}@example.com {MARKER}-user</p>",
+                )
+
+                with (
+                    caplog.at_level(logging.DEBUG, logger="aiodukeenergy_co"),
+                    pytest.raises(DukeEnergyBlockedError) as caught,
+                ):
+                    await DukeEnergy(FakeAuth(session)).get_accounts()
+
+        assert str(caught.value) == (
+            "Duke Energy request to /account/list blocked: 200 (text/html)"
+        )
+        assert "Denied for **REDACTED** **REDACTED**" in caplog.text
+        _assert_clean("".join(traceback.format_exception(caught.value)))
+        _assert_clean(
+            "\n".join(
+                record.getMessage()
+                for record in caplog.records
+                if record.name.startswith("aiodukeenergy_co")
+            )
+        )
 
     @pytest.mark.asyncio
     async def test_http_error_shows_an_empty_query_value(self):

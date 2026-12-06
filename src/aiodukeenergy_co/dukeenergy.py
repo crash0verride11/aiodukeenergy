@@ -25,6 +25,7 @@ from __future__ import annotations
 import base64
 import binascii
 import logging
+import re
 from datetime import datetime, timedelta
 from itertools import count
 from typing import TYPE_CHECKING, Any, Literal
@@ -32,7 +33,7 @@ from typing import TYPE_CHECKING, Any, Literal
 import yarl
 
 from ._redact import mask_id, redact, redact_body, redacted_errors
-from .exceptions import DukeEnergyError
+from .exceptions import DukeEnergyBlockedError, DukeEnergyError
 
 if TYPE_CHECKING:
     from aiohttp import ClientResponse
@@ -42,6 +43,9 @@ if TYPE_CHECKING:
 _BASE_URL = yarl.URL("https://api-v2.cma.duke-energy.app")
 
 _DATE_FORMAT = "%m/%d/%Y"
+
+# The media types aiohttp's ClientResponse.json() accepts by default.
+_JSON_CONTENT_TYPE = re.compile(r"^application/(?:[\w.+-]+?\+)?json")
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -489,7 +493,7 @@ class DukeEnergy:
         response: ClientResponse, url: yarl.URL, sent: dict[str, Any] | None
     ) -> Any:
         """
-        Check a data response's status and return its JSON.
+        Check a data response's status and type, and return its JSON.
 
         :param response: The response, inside its ``async with`` block.
         :param url: URL requested, for logs.
@@ -497,6 +501,8 @@ class DukeEnergy:
             logged response bodies.
         :returns: The decoded JSON.
         :raises aiohttp.ClientResponseError: If the status is an error.
+        :raises DukeEnergyBlockedError: If a success status came with a body
+            that is not JSON: a CDN/WAF page rather than the API's answer.
         """
         _LOGGER.debug("Response from %s: %s", url, response.status)
         if not response.ok:
@@ -507,4 +513,17 @@ class DukeEnergy:
                 redact_body(error_body, sent),
             )
         response.raise_for_status()
+        if not _JSON_CONTENT_TYPE.match(response.content_type.lower()):
+            # Non-JSON means the request never reached Duke's API, as in the
+            # token exchange. Error statuses stay ClientResponseError whatever
+            # their body: callers read some 4xx responses as "no data for
+            # this range", and what Duke sends then is not yet known.
+            body = await response.text(errors="replace")
+            _LOGGER.debug(
+                "Blocked response body from %s: %s", url, redact_body(body, sent)
+            )
+            raise DukeEnergyBlockedError(
+                f"Duke Energy request to {url.path} blocked: {response.status} "
+                f"({response.content_type})"
+            )
         return await response.json()
