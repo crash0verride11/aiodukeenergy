@@ -18,6 +18,7 @@ from aiodukeenergy_co import (
     Auth0Client,
     DukeEnergy,
     DukeEnergyAuth,
+    DukeEnergyBlockedError,
     DukeEnergyError,
 )
 
@@ -1834,6 +1835,67 @@ class TestErrorHandling:
                     DukeEnergyAuthError, match="Duke Energy token exchange failed"
                 ):
                     await auth.authenticate_with_code("test_code", "verifier")
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("status", "content_type", "body", "expected"),
+        [
+            pytest.param(
+                200,
+                "text/html",
+                "<HTML><HEAD><TITLE>Access Denied</TITLE></HEAD></HTML>",
+                DukeEnergyBlockedError,
+                id="success-status-html-is-blocked",
+            ),
+            pytest.param(
+                200,
+                "application/problem+json",
+                '{"accounts": []}',
+                None,
+                id="success-status-json-suffix-is-parsed",
+            ),
+            pytest.param(
+                404,
+                "text/html",
+                "<HTML><BODY>Not Found</BODY></HTML>",
+                aiohttp.ClientResponseError,
+                id="error-status-html-stays-http-error",
+            ),
+        ],
+    )
+    async def test_data_response_content_type(
+        self, mock_duke_token_response, status, content_type, body, expected
+    ):
+        """A non-JSON success is a block; error statuses keep their HTTP error."""
+        async with aiohttp.ClientSession() as session:
+            async with aiointercept(mock_external_urls=True) as mocked:
+                setup_auth_mocks(mocked, mock_duke_token_response)
+                # content_type must be explicit; aiointercept defaults to JSON.
+                mocked.get(
+                    re.compile(
+                        r"^https://api-v2\.cma\.duke-energy\.app/billing-and-payment/"
+                    ),
+                    status=status,
+                    content_type=content_type,
+                    body=body,
+                )
+
+                client = DukeEnergy(MockAuth(session))
+                if expected is None:
+                    assert await client.get_billing_payment_info() == {}
+                    return
+
+                with pytest.raises(expected) as exc_info:
+                    await client.get_billing_payment_info()
+
+                if expected is DukeEnergyBlockedError:
+                    assert str(exc_info.value) == (
+                        "Duke Energy request to /billing-and-payment/"
+                        "multi-account-payment/info-v3 blocked: 200 (text/html)"
+                    )
+                else:
+                    assert not isinstance(exc_info.value, DukeEnergyBlockedError)
+                    assert exc_info.value.status == status
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize("method", ["GET", "POST"])
