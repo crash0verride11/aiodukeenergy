@@ -1,5 +1,17 @@
 # Changelog
 
+## v1.5.2 (2026-12-06)
+
+### Bug fixes
+
+- Compute monthly usage dates in eastern time ([`30eb4ec`](https://github.com/crash0verride11/aiodukeenergy/commit/30eb4ec95826aa1ef0aef805140e404a00d5717e))
+- Report non-json data responses as blocked ([`dd1406f`](https://github.com/crash0verride11/aiodukeenergy/commit/dd1406fc1ec6c8933711cdde198f40103b6f1c2b))
+- Release data responses with async with ([`514ad9a`](https://github.com/crash0verride11/aiodukeenergy/commit/514ad9af993f0884362a336a8d81b3ff60cf2c70))
+
+### Documentation
+
+- Lead with manual sign-in and accept the full callback url in browser_auth ([`13908bd`](https://github.com/crash0verride11/aiodukeenergy/commit/13908bdc40c7c3bbf680fedb67607e1450de46f0))
+
 ## v1.5.1 (2026-11-26)
 
 ### Bug fixes
