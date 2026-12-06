@@ -12,6 +12,7 @@ import aiohttp
 import pytest
 import yarl
 from aiointercept import aiointercept
+from zoneinfo import ZoneInfo
 
 from aiodukeenergy_co import (
     AbstractDukeEnergyAuth,
@@ -21,6 +22,12 @@ from aiodukeenergy_co import (
     DukeEnergyBlockedError,
     DukeEnergyError,
 )
+from aiodukeenergy_co import dukeenergy as dukeenergy_module
+
+_ET = ZoneInfo("America/New_York")
+# 8pm EST on Dec 6, already Dec 7 in UTC: a UTC host's local date runs a day
+# ahead of Duke's here.
+_LATE_EVENING_ET = datetime(2026, 12, 7, 1, 0, tzinfo=timezone.utc).astimezone(_ET)
 
 
 # Create a valid-looking JWT for testing (not cryptographically valid, but parseable)
@@ -1220,7 +1227,7 @@ class TestUsageAPI:
                 sent = monthly_request.kwargs["json"]
                 assert sent["startDate"] == "06/27/2024"
                 assert sent["periodType"] == "BILLINGCYCLE"
-                yesterday = datetime.now() - timedelta(days=1)
+                yesterday = datetime.now(_ET) - timedelta(days=1)
                 assert sent["endDate"] == yesterday.strftime("%m/%d/%Y")
                 # comparison identifies the account by number, not source IDs
                 assert sent["accountNumber"] == "accountNumber"
@@ -1271,9 +1278,116 @@ class TestUsageAPI:
                     "https://api-v2.cma.duke-energy.app/account/usage/comparison"
                 )
                 sent = mocked.requests[("POST", monthly_url)][-1].kwargs["json"]
-                yesterday = datetime.now() - timedelta(days=1)
+                yesterday = datetime.now(_ET) - timedelta(days=1)
                 assert sent["startDate"] == yesterday.strftime("%m/%d/%Y")
                 assert sent["endDate"] == yesterday.strftime("%m/%d/%Y")
+
+    def test_now_et_is_eastern(self):
+        """The library's "now" is the current instant in Eastern time."""
+        now = dukeenergy_module._now_et()
+        assert now.tzinfo == _ET
+        assert abs(now - datetime.now(timezone.utc)) < timedelta(seconds=5)
+
+    @pytest.mark.asyncio
+    async def test_monthly_usage_end_date_is_eastern_yesterday(
+        self,
+        monkeypatch,
+        mock_duke_token_response,
+        mock_account_list_response,
+        mock_account_details_response,
+        mock_monthly_usage_data,
+    ):
+        """EndDate is yesterday in Eastern time even when UTC is a day ahead."""
+        monkeypatch.setattr(dukeenergy_module, "_now_et", lambda: _LATE_EVENING_ET)
+
+        async with aiohttp.ClientSession() as session:
+            async with aiointercept(mock_external_urls=True) as mocked:
+                setup_auth_mocks(mocked, mock_duke_token_response)
+                setup_api_mocks(
+                    mocked,
+                    mock_account_list_response,
+                    mock_account_details_response,
+                )
+                pattern = re.compile(
+                    r"^https://api-v2\.cma\.duke-energy\.app/account/usage/comparison"
+                )
+                mocked.post(pattern, payload=mock_monthly_usage_data, repeat=True)
+
+                client = DukeEnergy(MockAuth(session))
+                meters = await client.get_meters()
+                serial_number = next(iter(meters.keys()))
+
+                await client.get_monthly_usage(
+                    serial_number, start_date=datetime(2026, 11, 20)
+                )
+
+                monthly_url = yarl.URL(
+                    "https://api-v2.cma.duke-energy.app/account/usage/comparison"
+                )
+                sent = mocked.requests[("POST", monthly_url)][-1].kwargs["json"]
+                assert sent["startDate"] == "11/20/2026"
+                assert sent["endDate"] == "12/05/2026"
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("interval", "start", "expected_date"),
+        [
+            pytest.param(
+                "DAILY",
+                datetime(2026, 11, 1),
+                "2026-11-01T20:00:00.000",
+                id="naive-start-uses-eastern-time-without-offset",
+            ),
+            pytest.param(
+                "DAILY",
+                datetime(2026, 11, 1, tzinfo=timezone.utc),
+                "2026-11-01T01:00:00.000+00:00",
+                id="aware-start-uses-its-own-zone",
+            ),
+            pytest.param(
+                "MONTHLY",
+                datetime(2025, 12, 1),
+                "2026-12-05T20:00:00.000",
+                id="monthly-naive-start-is-eastern-yesterday",
+            ),
+        ],
+    )
+    async def test_energy_usage_graph_date_anchor(
+        self,
+        monkeypatch,
+        mock_duke_token_response,
+        mock_account_list_response,
+        mock_account_details_response,
+        interval,
+        start,
+        expected_date,
+    ):
+        """The graph request's "date" anchor takes "now" from start's zone or ET."""
+        monkeypatch.setattr(dukeenergy_module, "_now_et", lambda: _LATE_EVENING_ET)
+
+        async with aiohttp.ClientSession() as session:
+            async with aiointercept(mock_external_urls=True) as mocked:
+                setup_auth_mocks(mocked, mock_duke_token_response)
+                setup_api_mocks(
+                    mocked,
+                    mock_account_list_response,
+                    mock_account_details_response,
+                    [],
+                )
+
+                client = DukeEnergy(MockAuth(session))
+                meters = await client.get_meters()
+                serial_number = next(iter(meters.keys()))
+
+                await client.get_energy_usage(
+                    serial_number, interval, "WEEK", start, start + timedelta(days=6)
+                )
+
+                graph_url = yarl.URL(
+                    "https://api-v2.cma.duke-energy.app/account/usage/graph"
+                )
+                sent = mocked.requests[("POST", graph_url)][-1].kwargs["json"]
+                assert sent["date"] == expected_date
 
     @pytest.mark.asyncio
     async def test_energy_usage_duplicate_hours(
