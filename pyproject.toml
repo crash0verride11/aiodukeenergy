@@ -27,6 +27,8 @@ python = "^3.11"
 aiohttp = ">=3.9.0"
 yarl = ">=1.9.0"
 PyJWT = ">=2.0.0"
+# Windows has no system time zone database for zoneinfo.
+tzdata = { version = ">=2024.1", markers = "sys_platform == 'win32'" }
 
 [tool.poetry.group.dev.dependencies]
 pytest = "^8.0.0"

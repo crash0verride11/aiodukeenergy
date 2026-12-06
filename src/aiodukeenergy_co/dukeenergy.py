@@ -31,6 +31,7 @@ from itertools import count
 from typing import TYPE_CHECKING, Any, Literal
 
 import yarl
+from zoneinfo import ZoneInfo
 
 from ._redact import mask_id, redact, redact_body, redacted_errors
 from .exceptions import DukeEnergyBlockedError, DukeEnergyError
@@ -44,10 +45,20 @@ _BASE_URL = yarl.URL("https://api-v2.cma.duke-energy.app")
 
 _DATE_FORMAT = "%m/%d/%Y"
 
+# All Duke Energy service areas are in Eastern time. Built at import rather
+# than per call: the first lookup reads the time zone database from disk,
+# which an event loop must not do.
+_DUKE_TZ = ZoneInfo("America/New_York")
+
 # The media types aiohttp's ClientResponse.json() accepts by default.
 _JSON_CONTENT_TYPE = re.compile(r"^application/(?:[\w.+-]+?\+)?json")
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def _now_et() -> datetime:
+    """Return the current time in Duke Energy's time zone."""
+    return datetime.now(_DUKE_TZ)
 
 
 class DukeEnergy:
@@ -199,10 +210,18 @@ class DukeEnergy:
         # Duke uses the selected (start) date with the current date's H:M:S:M
         # as the anchor for HOURLY and DAILY series.
         # Monthly queries instead backdate to yesterday, keeping current time.
-        if interval == "MONTHLY":
-            graph_date = datetime.now(start_date.tzinfo) - timedelta(days=1)
+        # "Now" is taken in start_date's time zone, or in Eastern time for a
+        # naive start_date, which then gets a naive anchor (no UTC offset)
+        # as before.
+        now = _now_et()
+        if start_date.tzinfo is not None:
+            now = now.astimezone(start_date.tzinfo)
         else:
-            graph_date = datetime.now(start_date.tzinfo).replace(
+            now = now.replace(tzinfo=None)
+        if interval == "MONTHLY":
+            graph_date = now - timedelta(days=1)
+        else:
+            graph_date = now.replace(
                 year=start_date.year,
                 month=start_date.month,
                 day=start_date.day,
@@ -403,10 +422,12 @@ class DukeEnergy:
         once with :meth:`get_invoices` and reuse the derived date across meters
         on the same account. When omitted, ``start_date`` defaults to yesterday,
         which only returns the yesterday's usage for 'this bill cycle'.
+        "Yesterday" is in Eastern time, where all Duke service areas are,
+        whatever the host's time zone.
 
         :param serial_number: The serial number of the meter.
         :param period: The period (DAY, WEEK, or BILLINGCYCLE).
-        :param start_date: The period start date. Defaults to yesterday.
+        :param start_date: The period start date. Defaults to yesterday (Eastern).
         :returns: Dictionary with 'thisPeriod', 'lastPeriod', and
             'lastYearPeriod' keys.
         """
@@ -418,8 +439,9 @@ class DukeEnergy:
         if meter is None:
             raise ValueError(f"Meter {mask_id(serial_number)} not found")
 
-        # endDate is always yesterday; startDate defaults to it when not given.
-        end_date = datetime.now() - timedelta(days=1)
+        # endDate is always yesterday in Eastern time, wherever this runs;
+        # startDate defaults to it when not given.
+        end_date = _now_et() - timedelta(days=1)
         if start_date is None:
             start_date = end_date
 
