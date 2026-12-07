@@ -161,9 +161,12 @@ class TestRedact:
         }
 
     def test_identifiers_keep_last_4(self):
-        assert redact({"accountNumber": "123456789", "InvId": 987654321}) == {
+        assert redact(
+            {"accountNumber": "123456789", "InvId": 987654321, "altAcctId": "24681357"}
+        ) == {
             "accountNumber": "...6789",
             "InvId": "...4321",
+            "altAcctId": "...1357",
         }
 
     def test_short_identifiers_are_redacted_whole(self):
