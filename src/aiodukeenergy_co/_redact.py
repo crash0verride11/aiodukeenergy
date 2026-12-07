@@ -70,6 +70,7 @@ _TAILED_ENDINGS = _names("accountNumber", "serialNumber")
 _TAILED = _names(
     "srcAcctId",
     "srcAcctId2",
+    "altAcctId",
     "serialNum",
     "meterNumber",
     "invoiceId",
