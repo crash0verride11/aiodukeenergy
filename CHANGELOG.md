@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.5.3 (2026-12-07)
+
+### Bug fixes
+
+- Keep only the last 4 characters of altacctid in logs ([`8750a2c`](https://github.com/crash0verride11/aiodukeenergy/commit/8750a2c585901713917b82f5e647035e41850b14))
+
 ## v1.5.2 (2026-12-06)
 
 ### Bug fixes

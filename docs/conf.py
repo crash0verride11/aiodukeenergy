@@ -7,7 +7,7 @@
 project = "aiodukeenergy-co"
 copyright = "2024, Jason Hunter"
 author = "crash0verride11"
-release = "1.5.2"
+release = "1.5.3"
 
 # General configuration
 extensions = [
