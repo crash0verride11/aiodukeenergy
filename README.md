@@ -59,9 +59,10 @@ into the authentication script. The script exchanges it for API tokens.
 > Duke rejects desktop browsers after you sign in.
 
 1. Make your browser identify as an iPhone:
-   - **Firefox:** `about:config` → add a **String** named
-     `general.useragent.override` with the iPhone value below. Firefox has no
-     per-site override, so reset the pref when you are done.
+   - **Firefox:** Responsive Design Mode (`Opt+Cmd+M` on Mac,
+     `Ctrl+Shift+M` on Windows/Linux) → change the **Responsive** device
+     dropdown to an iPhone. Like Chrome, this applies per tab, so turn it on in
+     the tab the script opens and reload before you sign in.
    - **Safari Desktop:** enable the Develop menu, then select
      **Develop → User Agent → Safari — iOS ## — iPhone**.
    - **Chrome/Edge:** DevTools (`F12`) → device toolbar (`Ctrl+Shift+M`) →
@@ -103,14 +104,12 @@ Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHT
 | No `code` in the address                                    | Sign-in did not complete                       | Reopen the script's current sign-in link with the iPhone User-Agent applied |
 | Code rejected during token exchange                         | Codes expire within minutes and work only once | Run the script again and paste promptly                                     |
 
-### Optional: legacy Chrome extension
-
-You don't need an extension. The script also accepts the bare authorization
-code that the Chrome extension shows.
+### Legacy extensions
 
 The original Chrome extension (`./chrome-extension/`) is no longer needed and
-is no longer maintained. It may still work for now but may be removed in
-a future release; use the manual steps above instead.
+is no longer maintained. It may still work for now but currently requires the
+same user agent work around as manual steps and may be removed in a future
+release; use the manual steps above instead.
 
 The Safari extension has been removed. Its last version is archived on the
 [`safari-extension`](https://github.com/crash0verride11/aiodukeenergy/tree/safari-extension)
