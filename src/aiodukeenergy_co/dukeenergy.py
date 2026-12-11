@@ -136,7 +136,6 @@ class DukeEnergy:
             )
             account["srcSysCd"] = account.get("srcSysCd") or "ISU"
             account["srcAcctId"] = account.get("srcAcctId") or account["accountNumber"]
-            account["srcAcctId2"] = account.get("srcAcctId2") or ""
             details = await self._post_json(
                 _BASE_URL.joinpath("account", "details"),
                 {"accountNumber": account["accountNumber"]},
@@ -232,7 +231,6 @@ class DukeEnergy:
             {
                 "srcSysCd": meter["account"]["srcSysCd"],
                 "srcAcctId": meter["account"]["srcAcctId"],
-                "srcAcctId2": meter["account"]["srcAcctId2"],
                 "meterSerialNumber": meter["serialNum"],
                 "serviceType": meter["serviceType"],
                 "intervalFrequency": interval,

@@ -714,7 +714,57 @@ class TestAccountAPI:
                 )
                 assert usage_body["srcSysCd"] == "ISU"
                 assert usage_body["srcAcctId"] == "accountNumber"
-                assert usage_body["srcAcctId2"] == ""
+                assert "srcAcctId2" not in usage_body
+
+    @pytest.mark.asyncio
+    async def test_usage_request_leaves_out_src_acct_id2(
+        self,
+        mock_duke_token_response,
+        mock_account_list_response,
+        mock_account_details_response,
+        mock_usage_data,
+    ):
+        """Test the usage request leaves out srcAcctId2 even when Duke sends one."""
+        test_token = _create_test_jwt(exp_offset_seconds=3600)
+        test_id_token = _create_test_jwt(exp_offset_seconds=3600)
+
+        async with aiohttp.ClientSession() as session:
+            auth0_client = Auth0Client(session)
+            auth = DukeEnergyAuth(
+                session,
+                auth0_client,
+                access_token=test_token,
+                refresh_token="refresh",  # noqa: S106
+                id_token=test_id_token,
+            )
+
+            async with aiointercept(mock_external_urls=True) as mocked:
+                setup_auth_mocks(mocked, mock_duke_token_response)
+                setup_api_mocks(
+                    mocked,
+                    mock_account_list_response,
+                    mock_account_details_response,
+                    mock_usage_data,
+                )
+
+                client = DukeEnergy(auth)
+                await client.get_energy_usage(
+                    "serialNum",
+                    "HOURLY",
+                    "DAY",
+                    datetime(2024, 1, 1),
+                    datetime(2024, 1, 1),
+                )
+
+                usage_body = next(
+                    calls[0].kwargs["json"]
+                    for (method, url), calls in mocked.requests.items()
+                    if url.path == "/account/usage/graph"
+                )
+                # The Duke app doesn't send srcAcctId2, and Duke answers the
+                # same without it.
+                assert usage_body["srcAcctId"] == "srcAcctId"
+                assert "srcAcctId2" not in usage_body
 
     @pytest.mark.asyncio
     async def test_get_meters(
