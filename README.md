@@ -106,13 +106,10 @@ Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHT
 
 ### Legacy extensions
 
-The original Chrome extension (`./chrome-extension/`) is no longer needed and
-is no longer maintained. It may still work for now but currently requires the
-same user agent work around as manual steps and may be removed in a future
-release; use the manual steps above instead.
-
-The Safari extension has been removed. Its last version is archived on the
-[`safari-extension`](https://github.com/crash0verride11/aiodukeenergy/tree/safari-extension)
+The Chrome and Safari extensions have been removed and are no longer
+needed or maintained; use the manual steps above instead. Their last
+versions are archived on the
+[`archive-extension`](https://github.com/crash0verride11/aiodukeenergy/tree/archive-extension)
 branch.
 
 ### Using Tokens
