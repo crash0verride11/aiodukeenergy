@@ -717,14 +717,26 @@ class TestAccountAPI:
                 assert "srcAcctId2" not in usage_body
 
     @pytest.mark.asyncio
-    async def test_usage_request_leaves_out_src_acct_id2(
+    @pytest.mark.parametrize(
+        ("kwargs", "weather", "net_metering"),
+        [
+            ({}, True, True),
+            ({"include_temperature": False}, False, True),
+            ({"include_net_metering": False}, True, False),
+        ],
+        ids=["defaults", "no-temperature", "no-net-metering"],
+    )
+    async def test_usage_request_matches_app(
         self,
         mock_duke_token_response,
         mock_account_list_response,
         mock_account_details_response,
         mock_usage_data,
+        kwargs,
+        weather,
+        net_metering,
     ):
-        """Test the usage request leaves out srcAcctId2 even when Duke sends one."""
+        """Test the usage request carries the app's flags and no srcAcctId2."""
         test_token = _create_test_jwt(exp_offset_seconds=3600)
         test_id_token = _create_test_jwt(exp_offset_seconds=3600)
 
@@ -754,6 +766,7 @@ class TestAccountAPI:
                     "DAY",
                     datetime(2024, 1, 1),
                     datetime(2024, 1, 1),
+                    **kwargs,
                 )
 
                 usage_body = next(
@@ -761,6 +774,10 @@ class TestAccountAPI:
                     for (method, url), calls in mocked.requests.items()
                     if url.path == "/account/usage/graph"
                 )
+                # Real booleans, as the app sends them.
+                assert usage_body["includeWeatherData"] is weather
+                assert usage_body["showYear"] is True
+                assert usage_body["includeNetMetering"] is net_metering
                 # The Duke app doesn't send srcAcctId2, and Duke answers the
                 # same without it.
                 assert usage_body["srcAcctId"] == "srcAcctId"

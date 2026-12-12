@@ -180,6 +180,7 @@ class DukeEnergy:
         start_date: datetime,
         end_date: datetime,
         include_temperature: bool = True,
+        include_net_metering: bool = True,
     ) -> dict[str, Any]:
         """
         Get energy usage from Duke Energy.
@@ -195,7 +196,13 @@ class DukeEnergy:
         :param period: The period (DAY, WEEK, YEAR, or BILLINGCYCLE).
         :param start_date: The start date.
         :param end_date: The end date.
-        :param include_temperature: Whether to include temperature data.
+        :param include_temperature: Whether to ask Duke for temperature data
+            (``includeWeatherData``).
+        :param include_net_metering: Whether to ask Duke for net metering data
+            (``includeNetMetering``), as the Duke app does. Duke has answered
+            MONTHLY requests for a net-metered account with HTTP 500 unless
+            this is True, so turn it off only to work around a change on
+            Duke's side.
         :returns: Dictionary with 'data' and 'missing' keys.
         """
         if not self._meters:
@@ -248,6 +255,11 @@ class DukeEnergy:
                 "startDate": start_date.strftime(_DATE_FORMAT),
                 "endDate": end_date.strftime(_DATE_FORMAT),
                 "zipCode": meter["account"]["serviceAddressParsed"]["zipCode"],
+                # Flags the Duke app (7.12.1) sends on every request, with
+                # showYear and includeNetMetering always true.
+                "includeWeatherData": include_temperature,
+                "showYear": True,
+                "includeNetMetering": include_net_metering,
             },
         )
 

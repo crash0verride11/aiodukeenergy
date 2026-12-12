@@ -3,10 +3,11 @@
 Check what the usage graph's optional flags change in Duke's answer.
 
 The Duke Energy app (7.12.1) sends three flags to ``account/usage/graph`` that
-the library leaves out: ``includeWeatherData``, ``showYear`` and
+the library left out up to 1.5.3: ``includeWeatherData``, ``showYear`` and
 ``includeNetMetering``. The app also leaves out ``srcAcctId2``, which the
 library sent up to 1.5.3. This script finds out what each of these changes.
-With a newer library, step 2 below sends the baseline request again.
+With a newer library, the baseline already matches the app, step 2 below
+repeats it, and step 3 still tries every combination of the flags.
 
 The script only reads data from Duke. For each meter and for each request the
 integration makes (HOURLY/DAY, DAILY/WEEK, MONTHLY/YEAR) it sends:
