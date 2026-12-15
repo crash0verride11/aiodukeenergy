@@ -1,5 +1,20 @@
 # Changelog
 
+## v1.5.4 (2026-12-15)
+
+### Bug fixes
+
+- Send the duke app's usage graph flags ([`8d54b77`](https://github.com/crash0verride11/aiodukeenergy/commit/8d54b775f5145f1622b213889ca89710f78628bc))
+
+### Refactoring
+
+- Stop sending srcacctid2 in usage graph requests ([`929c65f`](https://github.com/crash0verride11/aiodukeenergy/commit/929c65fc2f058f9b70d82ae23dada1cdc8827d44))
+
+### Documentation
+
+- Add examples checking usage graph flags and net metering ([`41aedcd`](https://github.com/crash0verride11/aiodukeenergy/commit/41aedcd98886687d4d87dd343b677a39a857a433))
+- Legacy extension notes and firefox steps ([`6f6c378`](https://github.com/crash0verride11/aiodukeenergy/commit/6f6c37827dcdcc0ab68f776321a18ac83ea5a501))
+
 ## v1.5.3 (2026-12-07)
 
 ### Bug fixes
