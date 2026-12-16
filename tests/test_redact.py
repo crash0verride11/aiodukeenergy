@@ -479,20 +479,21 @@ class TestErrors:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
-        ("content_type", "error_type"),
+        ("status", "content_type", "error_type"),
         [
-            ("application/json", DukeEnergyAuthError),
-            ("text/html", DukeEnergyBlockedError),
+            (403, "application/json", DukeEnergyAuthError),
+            (403, "text/html", DukeEnergyBlockedError),
+            (503, "application/json", aiohttp.ClientResponseError),
         ],
     )
-    async def test_duke_token_error(self, content_type, error_type, caplog):
+    async def test_duke_token_error(self, status, content_type, error_type, caplog):
         body = f"Refused {MARKER}-id-token {MARKER}@example.com {MARKER}-user"
 
         async with aiohttp.ClientSession() as session:
             async with aiointercept(mock_external_urls=True) as mocked:
                 mocked.post(
                     _url("login/auth-token"),
-                    status=403,
+                    status=status,
                     body=body,
                     content_type=content_type,
                 )

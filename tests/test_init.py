@@ -2019,6 +2019,97 @@ class TestErrorHandling:
 
     @pytest.mark.asyncio
     @pytest.mark.parametrize(
+        ("status", "payload", "logged"),
+        [
+            pytest.param(
+                500,
+                {"errors": [{"error": "Login is disabled at this time"}]},
+                "500 (login is disabled)",
+                id="login-disabled",
+            ),
+            *(
+                pytest.param(status, {"status": status}, str(status), id=str(status))
+                for status in (408, 429, 502, 503, 504)
+            ),
+        ],
+    )
+    async def test_duke_energy_token_exchange_unavailable(
+        self, mock_duke_token_response, caplog, status, payload, logged
+    ):
+        """Duke's login being unavailable is an HTTP error; the next call retries."""
+        from aiodukeenergy_co import DukeEnergyAuthError
+
+        async with aiohttp.ClientSession() as session:
+            auth = MockAuth(session)
+
+            async with aiointercept(mock_external_urls=True) as mocked:
+                mocked.post(
+                    "https://api-v2.cma.duke-energy.app/login/auth-token",
+                    status=status,
+                    payload=payload,
+                )
+                mocked.post(
+                    "https://api-v2.cma.duke-energy.app/login/auth-token",
+                    payload=mock_duke_token_response,
+                )
+
+                with pytest.raises(aiohttp.ClientResponseError) as exc_info:
+                    await auth.async_get_access_token()
+                token = await auth.async_get_access_token()
+
+        assert exc_info.value.status == status
+        # Consumers that reauth on DukeEnergyAuthError must not catch this.
+        assert not isinstance(exc_info.value, DukeEnergyAuthError)
+        assert token == mock_duke_token_response["access_token"]
+        assert f"login is temporarily unavailable: {logged}" in caplog.text
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("status", "payload"),
+        [
+            # What Duke answered to made-up id_tokens (2026-12-14).
+            pytest.param(
+                500,
+                {
+                    "timestamp": "2026-12-14T17:03:37.149Z",
+                    "status": 500,
+                    "error": "Internal Server Error",
+                    "path": "/login/auth-token",
+                },
+                id="generic-500",
+            ),
+            # Kept to 500: consumers may read a 4xx HTTP error as "no data".
+            pytest.param(
+                400,
+                {"errors": [{"error": "Login is disabled at this time"}]},
+                id="login-disabled-4xx",
+            ),
+        ],
+    )
+    async def test_duke_energy_token_exchange_ambiguous_is_auth_error(
+        self, status, payload
+    ):
+        """An error that may be about the token still asks for a new sign-in."""
+        from aiodukeenergy_co import DukeEnergyAuthError
+
+        async with aiohttp.ClientSession() as session:
+            auth = MockAuth(session)
+
+            async with aiointercept(mock_external_urls=True) as mocked:
+                mocked.post(
+                    "https://api-v2.cma.duke-energy.app/login/auth-token",
+                    status=status,
+                    payload=payload,
+                )
+
+                with pytest.raises(
+                    DukeEnergyAuthError,
+                    match=f"Duke Energy token exchange failed: {status}",
+                ):
+                    await auth.async_get_access_token()
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
         ("status", "content_type", "body", "expected"),
         [
             pytest.param(
