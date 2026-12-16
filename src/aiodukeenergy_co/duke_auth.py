@@ -26,7 +26,7 @@ from typing import TYPE_CHECKING, Any
 import aiohttp
 import yarl
 
-from ._redact import redact_body, summarize_error
+from ._redact import redact_body, redacted_errors, summarize_error
 from .auth0 import Auth0Client, decode_token, is_token_expired
 from .exceptions import (
     DukeEnergyAuthError,
@@ -47,6 +47,13 @@ _AUTH_TOKEN_URL = _BASE_URL / "login" / "auth-token"
 _DE_CLIENT_ID = "HO2JKfv2dVuXhLHhleDr1s6fgVlPduGxVBO6GaS3dDjE7Kp8"
 _DE_CLIENT_SECRET = "g4236o8ROFMD4JuVI4tsgLY7NiIEGXQgzzCnH9RiRrvFC6IN4KFg3A6dBmGIIuW6"  # noqa: S105
 _USER_AGENT = "Duke%20Energy/1374 CFNetwork/3896.100.1.2.1 Darwin/27.0.0"
+
+# Token exchange statuses that describe a busy or unreachable API. 500 is not
+# one of them: Duke also answers an invalid id_token with a generic JSON 500.
+_UNAVAILABLE_STATUSES = frozenset({408, 429, 502, 503, 504})
+# Duke's 500 while it has login turned off does say so in its body:
+# {"errors": [{"error": "Login is disabled at this time"}]}
+_LOGIN_DISABLED = "login is disabled"
 
 
 class AbstractDukeEnergyAuth(ABC):
@@ -130,6 +137,8 @@ class AbstractDukeEnergyAuth(ABC):
         The token is cached and only refreshed when needed.
 
         :returns: A valid Duke Energy API access token.
+        :raises aiohttp.ClientResponseError: If Duke's login is temporarily
+            unavailable; retry later.
         :raises DukeEnergyAuthError: If token exchange fails.
         """
         # Only get id_token and exchange if DE token is expired
@@ -182,6 +191,9 @@ class AbstractDukeEnergyAuth(ABC):
         :param id_token: The Auth0 ID token to exchange.
         :raises DukeEnergyBlockedError: If the request was refused before
             reaching the API (non-JSON response, e.g. a CDN/WAF block page).
+        :raises aiohttp.ClientResponseError: If Duke's login is temporarily
+            unavailable: a 408, 429, 502, 503 or 504, or a 500 that says login
+            is disabled.
         :raises DukeEnergyAuthError: If the exchange fails.
         """
         credentials = f"{_DE_CLIENT_ID}:{_DE_CLIENT_SECRET}"
@@ -224,6 +236,19 @@ class AbstractDukeEnergyAuth(ABC):
                         f"({response.content_type})"
                     )
                 summary = summarize_error(response.status, text)
+                login_disabled = (
+                    response.status == 500 and _LOGIN_DISABLED in text.lower()
+                )
+                if login_disabled or response.status in _UNAVAILABLE_STATUSES:
+                    # Not a verdict on the token: raise the HTTP error a data
+                    # request would, so callers retry rather than sign in again.
+                    _LOGGER.warning(
+                        "Duke Energy login is temporarily unavailable: %s",
+                        "500 (login is disabled)" if login_disabled else summary,
+                    )
+                    _LOGGER.debug("Unavailable response body: %s", safe_text)
+                    with redacted_errors():
+                        response.raise_for_status()
                 _LOGGER.error("Duke Energy token exchange failed: %s", summary)
                 _LOGGER.debug("Duke Energy token exchange error body: %s", safe_text)
                 raise DukeEnergyAuthError(
