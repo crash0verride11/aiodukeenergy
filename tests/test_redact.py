@@ -228,11 +228,26 @@ class TestRedact:
             ('{"error": "no account for a@example.com"}', None),
             ('["error"]', None),
             ("<html>", None),
+            (
+                '{"errors": [{"error": "Login is disabled at this time"}]}',
+                "Login is disabled at this time",
+            ),
+            ('{"errors": ["x", {"error": " "}, {"error": "Locked"}]}', "Locked"),
+            ('{"errors": "x"}', None),
+            ('{"errors": [{"error": {"accountNumber": "1"}}]}', None),
+            ('{"errors": [{"error": "a\\nb"}]}', "a b"),
         ],
     )
     def test_summarize_error(self, body, expected):
         assert summarize_error(400, body) == (
             f"400 ({expected})" if expected else "400"
+        )
+
+    def test_summarize_error_redacts_message(self):
+        message = f"No login for a@example.com {MARKER}-id-token"
+        body = json.dumps({"errors": [{"error": message}]})
+        assert summarize_error(500, body, secrets=(f"{MARKER}-id-token", None)) == (
+            "500 (No login for **REDACTED** **REDACTED**)"
         )
 
 

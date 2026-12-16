@@ -241,11 +241,12 @@ class Auth0Client:
 
         if response.status != 200:
             text = await response.text()
-            summary = summarize_error(response.status, text)
+            secrets = (code, self._code_verifier)
+            summary = summarize_error(response.status, text, secrets)
             _LOGGER.error("Token exchange failed: %s", summary)
             _LOGGER.debug(
                 "Token exchange error body: %s",
-                redact_body(text, secrets=(code, self._code_verifier)),
+                redact_body(text, secrets=secrets),
             )
             raise DukeEnergyAuthError(f"Token exchange failed: {summary}")
 
@@ -283,11 +284,12 @@ class Auth0Client:
 
         if response.status != 200:
             text = await response.text()
-            summary = summarize_error(response.status, text)
+            secrets = (refresh_token,)
+            summary = summarize_error(response.status, text, secrets)
             _LOGGER.error("Token refresh failed: %s", summary)
             _LOGGER.debug(
                 "Token refresh error body: %s",
-                redact_body(text, secrets=(refresh_token,)),
+                redact_body(text, secrets=secrets),
             )
             raise DukeEnergyAuthError(f"Token refresh failed: {summary}")
 

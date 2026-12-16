@@ -2024,7 +2024,7 @@ class TestErrorHandling:
             pytest.param(
                 500,
                 {"errors": [{"error": "Login is disabled at this time"}]},
-                "500 (login is disabled)",
+                "500 (Login is disabled at this time)",
                 id="login-disabled",
             ),
             *(
