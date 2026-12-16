@@ -178,8 +178,17 @@ def redact_body(text: str, sent: Any = None, secrets: Iterable[str | None] = ())
     return _EMAIL.sub(_REDACTED, text)[:_MAX_BODY_LENGTH]
 
 
-def summarize_error(status: int, text: str) -> str:
-    """Describe a failed request using only its status and any error code."""
+def summarize_error(status: int, text: str, secrets: Iterable[str | None] = ()) -> str:
+    """
+    Describe a failed request by its status and any error code or message.
+
+    Only Duke's ``{"errors": [{"error": "..."}]}`` messages are included: free
+    text, so redacted like a body.
+
+    :param status: The response status.
+    :param text: The response body.
+    :param secrets: Values to remove from a message.
+    """
     try:
         data = json.loads(text)
     except ValueError:
@@ -190,6 +199,14 @@ def summarize_error(status: int, text: str) -> str:
             code = data.get(name)
             if isinstance(code, str) and _ERROR_CODE.fullmatch(code):
                 return f"{status} ({code})"
+
+        errors = data.get("errors")
+        for error in errors if isinstance(errors, list) else ():
+            message = error.get("error") if isinstance(error, dict) else None
+            if isinstance(message, str) and message.strip():
+                # One line, so a message can't pass for further log records.
+                message = " ".join(redact_body(message, secrets=secrets).split())
+                return f"{status} ({message})"
     return str(status)
 
 

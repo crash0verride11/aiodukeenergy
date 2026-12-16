@@ -217,9 +217,8 @@ class AbstractDukeEnergyAuth(ABC):
         ) as response:
             if response.status != 200:
                 text = await response.text()
-                safe_text = redact_body(
-                    text, secrets=(id_token, self._email, self._internal_user_id)
-                )
+                secrets = (id_token, self._email, self._internal_user_id)
+                safe_text = redact_body(text, secrets=secrets)
                 if response.content_type != "application/json":
                     # Non-JSON means the request never reached Duke's API —
                     # an edge/WAF refusal (Akamai "Access Denied"), not a
@@ -235,7 +234,7 @@ class AbstractDukeEnergyAuth(ABC):
                         f"Duke Energy token exchange blocked: {response.status} "
                         f"({response.content_type})"
                     )
-                summary = summarize_error(response.status, text)
+                summary = summarize_error(response.status, text, secrets)
                 login_disabled = (
                     response.status == 500 and _LOGIN_DISABLED in text.lower()
                 )
@@ -243,8 +242,7 @@ class AbstractDukeEnergyAuth(ABC):
                     # Not a verdict on the token: raise the HTTP error a data
                     # request would, so callers retry rather than sign in again.
                     _LOGGER.warning(
-                        "Duke Energy login is temporarily unavailable: %s",
-                        "500 (login is disabled)" if login_disabled else summary,
+                        "Duke Energy login is temporarily unavailable: %s", summary
                     )
                     _LOGGER.debug("Unavailable response body: %s", safe_text)
                     with redacted_errors():
