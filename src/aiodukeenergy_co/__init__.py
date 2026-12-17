@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-__version__ = "1.5.4"
+__version__ = "1.5.5"
 
 from ._redact import mask_id
 from .auth0 import Auth0Client

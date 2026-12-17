@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.5.5 (2026-12-17)
+
+### Bug fixes
+
+- Include duke's error message in failed sign-in logs ([`51ac36f`](https://github.com/crash0verride11/aiodukeenergy/commit/51ac36f04604a32f9563a92d0e999ff4e4cadba3))
+- Retry when duke's login is disabled ([`d7a7d0b`](https://github.com/crash0verride11/aiodukeenergy/commit/d7a7d0b0bf3297422e2918d8db4223db5ddb9e33))
+
 ## v1.5.4 (2026-12-15)
 
 ### Bug fixes
